@@ -1,42 +1,28 @@
 import java.io.FileInputStream;
 import java.io.InputStream;
 
-/**
- * SAE Game - Partie d'Ainis : personnage de test, déplacement aux flèches,
- * inventaire et potion de soin liée à une commande Linux.
- *
- * Écrit en iJava : la classe étend Program et le point d'entrée est algorithm().
- *
- * Deux modes, comme prévu dans le projet :
- *   - EXPLORATION : flèches pour se déplacer, "t" ouvre le terminal, "x" quitte.
- *   - TERMINAL    : on tape de vraies commandes (ls, man, mv, rm...).
- *
- * Si le terminal ne permet pas de lire les flèches (pas de /dev/tty, Windows...),
- * le jeu bascule tout seul en mode secours : on tape z/q/s/d (ou w/a/s/d) puis Entrée.
+/*
+ * SAE - ma partie (deplacement, inventaire et potion avec les commandes linux)
+ * Exploration : fleches pour bouger, t pour le terminal, x pour quitter
+ * Si les fleches marchent pas sur le terminal ca passe en zqsd + entree
  */
 public class Jeu extends Program {
 
-    // ------------------------------------------------------------------
-    // RÉGLAGES FACILES À CHANGER
-    // ------------------------------------------------------------------
-
-    /** Commande Linux qui sert à utiliser la potion : "rm potion" (on la consomme).
-     *  À changer ici si l'équipe préfère autre chose (ex : "cat"). */
-    static final String COMMANDE_POTION = "rm";
+    // constantes du jeu
+    static final String COMMANDE_POTION = "rm"; // commande pour boire la potion
     static final int SOIN_POTION = 40;
     static final int DEGATS_PIEGE = 20;
     static final int PV_MAX = 100;
     static final int TAILLE_INVENTAIRE = 5;
 
-    // Touches renvoyées par lireTouche()
+    // codes pour les touches
     static final int HAUT = 1001;
     static final int BAS = 1002;
     static final int GAUCHE = 1003;
     static final int DROITE = 1004;
     static final int RIEN = -1;
 
-    // Carte de test (Théo fournira les vraies cartes) :
-    // # mur   . sol   ^ piège   N pnj
+    // map de test (# mur, . sol, ^ piege, N pnj)
     static final String[] CARTE = {
         "##############################",
         "#............#...............#",
@@ -51,11 +37,7 @@ public class Jeu extends Program {
         "##############################"
     };
 
-    // ------------------------------------------------------------------
-    // DONNÉES DU JEU
-    // ------------------------------------------------------------------
-
-    /** Un objet posé sur la carte (ou dans l'inventaire une fois ramassé). */
+    // represente un objet sur la map ou dans l'inventaire
     static class Objet {
         String nom;
         int x;
@@ -70,18 +52,18 @@ public class Jeu extends Program {
         }
     }
 
-    // Joueur (perso de test)
+    // position et vie du joueur
     int px = 2;
     int py = 5;
     int pv = PV_MAX;
 
-    // Objets de la carte
+    // liste des objets sur la map
     Objet[] objets = {
         new Objet("potion", 6, 5),
         new Objet("potion", 20, 6)
     };
 
-    // Manuel : commandes connues, et si le chevalier s'en souvient déjà
+    // commandes du jeu et celles deja debloquees
     String[] cmdNoms = {"ls", "man", "mv", "rm", "cat", "cd", "pwd", "grep", "find", "chmod", "ps", "kill", "tail", "cp"};
     String[] cmdDesc = {
         "ls [inventaire/]  : liste les objets autour de toi, ou ceux de ton inventaire",
@@ -92,16 +74,12 @@ public class Jeu extends Program {
     };
     boolean[] cmdOk = {true, true, true, true, false, false, false, false, false, false, false, false, false, false};
 
-    // Entrées / sorties
-    InputStream tty = null;          // lecture des touches (mode flèches)
-    String fileSecours = "";         // touches en attente en mode secours
+    InputStream tty = null; // pour lire les fleches
+    String fileSecours = ""; // buffer si on est en mode zqsd
     String message = "Bienvenue, chevalier. Tu ne te souviens de rien...";
     boolean enMarche = true;
 
-    // ------------------------------------------------------------------
-    // POINT D'ENTRÉE
-    // ------------------------------------------------------------------
-
+    // boucle principale
     void algorithm() {
         boolean fleches = activerModeTouches();
         try {
@@ -112,7 +90,7 @@ public class Jeu extends Program {
                 afficher();
                 int touche = lireTouche();
                 if (touche == RIEN) {
-                    // rien à faire
+                    // on fait rien
                 } else if (touche == HAUT) {
                     deplacer(0, -1);
                 } else if (touche == BAS) {
@@ -138,10 +116,7 @@ public class Jeu extends Program {
         println("À bientôt, chevalier !");
     }
 
-    // ------------------------------------------------------------------
-    // DÉPLACEMENT
-    // ------------------------------------------------------------------
-
+    // gere les deplacements et collisions
     void deplacer(int dx, int dy) {
         int nx = px + dx;
         int ny = py + dy;
@@ -176,11 +151,7 @@ public class Jeu extends Program {
         return "Forgeron : \"Une potion trainait par ici... utilise ls pour voir ce qu'il y a autour de toi.\"";
     }
 
-    // ------------------------------------------------------------------
-    // INVENTAIRE
-    // ------------------------------------------------------------------
-
-    /** Cherche un objet non ramassé à une distance <= rayon du joueur. */
+    // verifie s'il y a un objet proche du joueur
     Objet objetAutour(int rayon) {
         return objetAutour(rayon, "");
     }
@@ -206,7 +177,7 @@ public class Jeu extends Program {
         return null;
     }
 
-    /** Premier objet de l'inventaire portant ce nom (ou null). */
+    // cherche un objet dans l'inventaire
     Objet dansInventaire(String nom) {
         for (int i = 0; i < objets.length; i = i + 1) {
             if (objets[i].ramasse && objets[i].nom.equals(nom)) {
@@ -226,7 +197,7 @@ public class Jeu extends Program {
         return n;
     }
 
-    /** Supprime l'objet de l'inventaire : il est consommé. */
+    // enleve l'objet de l'inventaire quand on l'utilise
     void consommer(Objet o) {
         o.ramasse = false;
         o.x = -100;
@@ -246,10 +217,7 @@ public class Jeu extends Program {
         return s;
     }
 
-    // ------------------------------------------------------------------
-    // TERMINAL (mode saisie de commandes)
-    // ------------------------------------------------------------------
-
+    // mode terminal pour taper les commandes
     void ouvrirTerminal() {
         passerEnModeLigne();
         println("");
@@ -314,7 +282,7 @@ public class Jeu extends Program {
         return -1;
     }
 
-    /** Débloque une commande (appelé quand un donjon est terminé). */
+    // debloque une nouvelle commande
     void debloquer(String nom) {
         int idx = indexCommande(nom);
         if (idx != -1) {
@@ -404,13 +372,10 @@ public class Jeu extends Program {
         println(GREEN + "Tu bois la potion : +" + (pv - avant) + " PV (" + pv + "/" + PV_MAX + ")" + RESET);
     }
 
-    // ------------------------------------------------------------------
-    // AFFICHAGE
-    // ------------------------------------------------------------------
-
+    // affichage de la map et de l'interface
     void afficher() {
         StringBuilder sb = new StringBuilder();
-        sb.append("\u001b[2J\u001b[H"); // efface l'écran
+        sb.append("\u001b[2J\u001b[H"); // clear la console
         sb.append(BOLD + "=== LE CHEVALIER OUBLIÉ - test ===" + RESET + "\n\n");
 
         for (int y = 0; y < CARTE.length; y = y + 1) {
@@ -463,11 +428,9 @@ public class Jeu extends Program {
         return s + "]";
     }
 
-    // ------------------------------------------------------------------
-    // LECTURE DES TOUCHES (flèches) + MODE SECOURS
-    // ------------------------------------------------------------------
+    // gestion des touches au clavier (fleches ou zqsd)
 
-    /** Tente de lire les touches une par une (flèches). Renvoie false si impossible. */
+    // active la lecture directe des touches sans appuyer sur entree
     boolean activerModeTouches() {
         try {
             tty = new FileInputStream("/dev/tty");
@@ -516,7 +479,7 @@ public class Jeu extends Program {
         }
         try {
             int b = tty.read();
-            if (b == 27) { // début d'une séquence de flèche : ESC [ A/B/C/D
+            if (b == 27) { // code escape pour les fleches
                 if (tty.available() > 0) {
                     int b2 = tty.read();
                     if ((b2 == '[' || b2 == 'O') && tty.available() > 0) {
@@ -527,7 +490,7 @@ public class Jeu extends Program {
             }
             return traduireLettre(b);
         } catch (Exception e) {
-            tty = null; // on bascule en secours
+            tty = null; // repasse en mode zqsd si erreur
             return RIEN;
         }
     }
@@ -561,7 +524,7 @@ public class Jeu extends Program {
         return RIEN;
     }
 
-    /** Mode secours : on lit une ligne, puis on rend les lettres une par une. */
+    // mode secours avec zqsd + entree
     int lireToucheSecours() {
         if (fileSecours.equals("")) {
             try {
